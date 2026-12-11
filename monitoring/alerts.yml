@@ -1,0 +1,15 @@
+groups:
+  - name: music-api
+    rules:
+      - alert: MusicApiDown
+        expr: up{job="music-api"} == 0
+        for: 15s
+        labels:
+          severity: critical
+        annotations:
+          summary: Music API is unavailable
+      - alert: MusicApiErrors
+        expr: sum(rate(music_http_requests_total{status=~"5.."}[1m])) > 0
+        for: 30s
+        labels:
+          severity: warning
