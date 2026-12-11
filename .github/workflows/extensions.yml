@@ -1,0 +1,83 @@
+name: Extended DevOps checks
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pip-audit
+      - run: pip-audit -r requirements.txt -f json -o pip-audit.json || test -s pip-audit.json
+      - run: docker build -t music-recommendations:1.0.0 .
+      - run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/output" aquasec/trivy:0.61.1 image --format json --output /output/trivy.json --exit-code 0 music-recommendations:1.0.0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: security-reports
+          path: |
+            pip-audit.json
+            trivy.json
+  kubernetes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: helm/kind-action@v1
+        with:
+          cluster_name: music
+      - run: |
+          docker build -t music-recommendations:1.0.0 .
+          kind load docker-image music-recommendations:1.0.0 --name music
+          kubectl apply -f k8s/music.yml
+          kubectl rollout status deployment/music-api --timeout=120s
+          docker tag music-recommendations:1.0.0 music-recommendations:1.0.1
+          kind load docker-image music-recommendations:1.0.1 --name music
+          kubectl set image deployment/music-api api=music-recommendations:1.0.1
+          kubectl set env deployment/music-api APP_VERSION=1.0.1
+          kubectl rollout status deployment/music-api --timeout=120s
+          kubectl port-forward service/music-api 8000:8000 &
+          sleep 5
+          curl -fsS http://localhost:8000/health | tee kubernetes-health.json
+          grep -q '1.0.1' kubernetes-health.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kubernetes-evidence
+          path: kubernetes-health.json
+  monitoring:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose -f docker-compose.yml -f compose.extensions.yml up -d --build
+      - run: |
+          mkdir -p evidence
+          for i in $(seq 1 30); do curl -fsS http://localhost:8000/health && break; sleep 2; done
+          sleep 20
+          curl -fsS http://localhost:8000/health
+          sleep 15
+          curl -fsSG http://localhost:3100/loki/api/v1/query_range --data-urlencode 'query={service="music-api"}' > evidence/loki.json
+          python -c "import json; assert json.load(open('evidence/loki.json'))['data']['result']"
+          docker compose -f docker-compose.yml -f compose.extensions.yml stop api
+          sleep 40
+          curl -fsS http://localhost:9093/api/v2/alerts > evidence/alerts.json
+          python -c "import json; assert any(a['labels']['alertname']=='MusicApiDown' for a in json.load(open('evidence/alerts.json')))"
+          docker compose -f docker-compose.yml -f compose.extensions.yml start api
+          sleep 20
+          curl -fsS http://localhost:8000/health > evidence/recovery.json
+      - if: always()
+        run: |
+          mkdir -p evidence
+          docker compose -f docker-compose.yml -f compose.extensions.yml logs > evidence/compose.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: monitoring-evidence
+          path: evidence/
+      - if: always()
+        run: docker compose -f docker-compose.yml -f compose.extensions.yml down -v
