@@ -1,0 +1,16 @@
+---
+- name: Deploy local music service
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Start Compose services
+      community.docker.docker_compose_v2:
+        project_src: "{{ playbook_dir }}/.."
+        build: always
+        state: present
+        wait: true
+    - name: Verify API
+      ansible.builtin.uri:
+        url: http://127.0.0.1:8000/health
+        status_code: 200
