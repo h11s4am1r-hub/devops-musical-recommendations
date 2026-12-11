@@ -17,12 +17,7 @@ jobs:
       - run: pip install pip-audit
       - run: pip-audit -r requirements.txt -f json -o pip-audit.json || test -s pip-audit.json
       - run: docker build -t music-recommendations:1.0.0 .
-      - uses: aquasecurity/trivy-action@0.30.0
-        with:
-          image-ref: music-recommendations:1.0.0
-          format: json
-          output: trivy.json
-          exit-code: '0'
+      - run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/output" aquasec/trivy:0.61.1 image --format json --output /output/trivy.json --exit-code 0 music-recommendations:1.0.0
       - uses: actions/upload-artifact@v4
         if: always()
         with:
