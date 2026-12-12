@@ -10,7 +10,7 @@
 | Pytest | 6 тестов прошли в [запуске #2](https://github.com/h11s4am1r-hub/devops-musical-recommendations/actions/runs/48807618823) |
 | Отрицательный тест | [Запуск #4](https://github.com/h11s4am1r-hub/devops-musical-recommendations/actions/runs/48809365313): quality failed, integration и publish skipped |
 | Docker Compose | Интеграционный запуск успешен |
-| GHCR | Публикация в CI и локальное скачивание latest успешны; [образ GHCR](https://github.com/h11s4am1r-hub/devops-musical-recommendations/pkgs/container/devops-musical-recommendations); отсутствие авторизации при скачивании не подтверждено |
+| GHCR | Публикация в CI и локальное скачивание latest успешны; [образ GHCR](https://github.com/h11s4am1r-hub/devops-musical-recommendations/pkgs/container/devops-musical-recommendations); публичность подтверждена скриншотом страницы пакета (Public); отдельный анонимный pull не проверен |
 | Prometheus и Grafana | Локально подтверждены UP 1/1 и пять панелей Grafana; после 500 тестовых запросов: 501 рекомендация, пик около 8 RPS, P95 около 4,7 мс, 0 HTTP-ошибок на графике |
 | Нагрузка | [Отчёт Locust](reports/load-test.md): 1881 запрос, 0 ошибок, 31.58 RPS, среднее около 2 мс |
 | Kubernetes | [Расширенный CI](https://github.com/h11s4am1r-hub/devops-musical-recommendations/actions/runs/48812992405): две реплики, rollout и проверка версии |
@@ -32,4 +32,4 @@
 
 ## Ограничения и оставшиеся действия
 
-Каталог синтетический, восемь композиций, без базы данных. Kubernetes демонстрирует rollout повторно тегированного образа и изменение APP_VERSION. Сканирование безопасности не блокирует публикацию по найденным CVE. Alertmanager не отправляет внешние уведомления. Скриншоты локальной проверки Grafana, Swagger, Prometheus и скачивания GHCR получены; требуется добавить их в репозиторий и приложить скриншот настроек секретов без раскрытия значений. Анонимный доступ GHCR отдельно не подтвержден. Ansible оставлен как необязательное расширение. Артефакты GitHub Actions имеют ограниченный срок хранения.
+Каталог синтетический, восемь композиций, без базы данных. Kubernetes демонстрирует rollout повторно тегированного образа и изменение APP_VERSION. Сканирование безопасности не блокирует публикацию по найденным CVE. Alertmanager не отправляет внешние уведомления. Скриншоты локальной проверки Grafana, Swagger, Prometheus и скачивания GHCR получены; требуется добавить их в репозиторий ; скриншоты настроек Secrets и публичного пакета GHCR также получены. Пользовательские repository и environment secrets отсутствуют. Отдельный анонимный pull не проверен. Ansible оставлен как необязательное расширение. Артефакты GitHub Actions имеют ограниченный срок хранения.
