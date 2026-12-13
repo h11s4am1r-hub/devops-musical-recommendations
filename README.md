@@ -14,6 +14,22 @@ curl http://localhost:8000/tracks
 curl "http://localhost:8000/recommendations/1?limit=3"
 ```
 
+`GET /health` возвращает HTTP 200 и версию приложения. При запуске с настройками по умолчанию ответ выглядит так.
+
+```json
+{"status":"ok","version":"1.0.0"}
+```
+
+`GET /recommendations/1?limit=3` возвращает HTTP 200 и три рекомендации в порядке убывания сходства.
+
+```json
+[
+  {"id": 3, "title": "Midnight Pulse", "score": 0.9958419056138641},
+  {"id": 5, "title": "City Lights", "score": 0.9859128304529691},
+  {"id": 7, "title": "Solar Flare", "score": 0.9853744369202119}
+]
+```
+
 Swagger: http://localhost:8000/docs. Prometheus: http://localhost:9090/targets. Grafana: http://localhost:3000 (локальные демонстрационные учётные данные admin/admin; можно задать GRAFANA_PASSWORD в локальном .env до первого запуска). Дашборд Music API monitoring загружается автоматически. Порты привязаны к localhost.
 
 ## Проверки
