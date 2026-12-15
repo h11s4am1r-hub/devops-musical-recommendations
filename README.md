@@ -1,38 +1,63 @@
 # Music Recommendations API
 
-Учебный проект DevOps. REST API рекомендует похожие композиции по косинусному сходству нормализованных аудиопризнаков. Каталог из 8 вымышленных композиций встроен в приложение; внешние API, база данных и обучение модели не нужны.
+Сервис подбирает похожие треки из каталога с 15 вымышленными композициями. Например, для **Night Ferry** он предложит **Last Train East**, **Velvet Static** и **Blue Horizon**.
+
+У каждого трека четыре признака — энергичность, танцевальность, акустичность и темп. При расчёте темп в BPM делится на 250. API сравнивает получившиеся векторы по косинусному сходству и сортирует треки по убыванию `score`. Каталог хранится в [app.py](app.py).
 
 ## Запуск
 
-Требуется Docker с Compose v2.
+Понадобится Docker с Compose v2. Обе команды выполняются из корня репозитория.
 
 ```sh
-docker compose up -d --build
+docker compose up -d --build --wait
 docker compose ps
-curl http://localhost:8000/health
-curl http://localhost:8000/tracks
-curl "http://localhost:8000/recommendations/1?limit=3"
 ```
 
-`GET /health` возвращает HTTP 200 и версию приложения. При запуске с настройками по умолчанию ответ выглядит так.
+Compose запускает FastAPI, Prometheus и Grafana. Все три порта доступны только на локальной машине. Запросы к API можно выполнить в браузере через [Swagger UI](http://localhost:8000/docs).
+
+## Запросы к API
+
+Проверить, что сервис запущен, и узнать его версию можно через `/health`.
+
+```sh
+curl http://localhost:8000/health
+```
+
+По умолчанию сервис отвечает с кодом `200` и версией `1.0.0`.
 
 ```json
 {"status":"ok","version":"1.0.0"}
 ```
 
-`GET /recommendations/1?limit=3` возвращает HTTP 200 и три рекомендации в порядке убывания сходства.
+`GET /tracks` возвращает весь каталог, а `GET /tracks/15` — карточку Night Ferry. Для поиска похожих треков передайте тот же ID в запросе рекомендаций.
+
+```sh
+curl "http://localhost:8000/recommendations/15?limit=3"
+```
+
+В ответе `200` треки идут от наиболее похожего к наименее похожему.
 
 ```json
 [
-  {"id": 3, "title": "Midnight Pulse", "score": 0.9958419056138641},
-  {"id": 5, "title": "City Lights", "score": 0.9859128304529691},
-  {"id": 7, "title": "Solar Flare", "score": 0.9853744369202119}
+  {"id": 9, "title": "Last Train East", "score": 0.9938041784323001},
+  {"id": 10, "title": "Velvet Static", "score": 0.9762703062532598},
+  {"id": 6, "title": "Blue Horizon", "score": 0.9696439236638014}
 ]
 ```
 
-Swagger: http://localhost:8000/docs. Prometheus: http://localhost:9090/targets. Grafana: http://localhost:3000 (локальные демонстрационные учётные данные admin/admin; можно задать GRAFANA_PASSWORD в локальном .env до первого запуска). Дашборд Music API monitoring загружается автоматически. Порты привязаны к localhost.
+Параметр `limit` принимает значения от 1 до 20, по умолчанию 3. Сам трек из выдачи исключается, поэтому в ответе будет максимум 14 композиций. Для неизвестного ID сервис возвращает `404`, для некорректного `limit` — `422`.
 
-## Проверки
+## Мониторинг
+
+[Prometheus](http://localhost:9090/targets) раз в 5 секунд запрашивает [метрики API](http://localhost:8000/metrics). У цели `music-api` должен быть статус `UP`. В [Grafana](http://localhost:3000/d/music-api/music-api-monitoring) откройте дашборд **Music API monitoring**. При первом входе используйте `admin/admin`. Пароль можно задать до первого запуска через `GRAFANA_PASSWORD` в локальном файле `.env`.
+
+На графиках видны два прогона Locust с 10 и 25 пользователями. Внизу справа показан размер каталога.
+
+![Нагрузка на API и размер каталога в Grafana](reports/evidence/grafana-under-load.webp)
+
+## Тесты
+
+В CI используется Python 3.12. Локально проверки можно запустить в виртуальном окружении с той же версией Python.
 
 ```sh
 python -m pip install -r requirements-dev.txt
@@ -40,21 +65,24 @@ ruff check .
 python -m pytest -q
 ```
 
-## Нагрузка
-
-Используется Locust как аналог JMeter. Запускать только против собственного локального сервиса.
+Locust отправляет запросы на уже запущенный сервис.
 
 ```sh
 python -m pip install locust==2.34.0
-locust -f load/locustfile.py --headless -u 10 -r 2 -t 60s --host http://localhost:8000 --csv load/result --html load/result.html
+locust -f load/locustfile.py --headless -u 10 -r 2 -t 60s --host http://127.0.0.1:8000 --html load-10.html
 ```
 
-Сценарий: 10 пользователей, 2 новых пользователя/с, 60 секунд, паузы 0.1–0.5 с. Сохраните CSV и HTML, сравните p95 и ошибки с Grafana.
+Locust запрашивает каталог, карточку трека №15, рекомендации по всем 15 ID и состояние сервиса. Для второго прогона используйте `-u 25 -r 5` и имя файла `load-25.html`. [Результаты обоих прогонов](reports/load-test.md)
 
-## Архитектура
+## Сборка и публикация
 
-GitHub Actions → Ruff + pytest → Docker image → GHCR → Docker Compose. Prometheus опрашивает /metrics, Grafana визуализирует показатели. Locust создаёт HTTP-нагрузку.
+GitHub Actions запускает Ruff и pytest, собирает образ, поднимает сервисы через Compose и проверяет API под нагрузкой. После успешных проверок в `main` образ получает теги `latest` и `sha-<полный хеш коммита>`. Результаты проверок и ссылки на журналы собраны в [REPORT.md](REPORT.md).
 
-Остановка: `docker compose down`. Для удаления данных мониторинга: `docker compose down -v`.
+Готовый образ можно запустить отдельно на порту 8001.
 
-Состояние проверок и доказательства: [REPORT.md](REPORT.md).
+```sh
+docker pull ghcr.io/h11s4am1r-hub/devops-musical-recommendations:latest
+docker run --rm -p 127.0.0.1:8001:8000 ghcr.io/h11s4am1r-hub/devops-musical-recommendations:latest
+```
+
+Для остановки отдельного контейнера нажмите Ctrl+C. Стек Compose останавливается командой `docker compose down`.
