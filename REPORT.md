@@ -1,24 +1,36 @@
-# Проверка Music Recommendations API
+# Отчёт по проекту DevOps — Music Recommendations API
 
-15 декабря 2026 года проверена [версия 66774ba](https://github.com/h11s4am1r-hub/devops-musical-recommendations/commit/66774bacd4802ce5fdd8276e9ae11713a29e67e2) с 15 треками. Все семь тестов прошли. В двух локальных прогонах Locust сервис обработал 6 664 запроса без ошибок.
+REST-сервис на FastAPI подбирает похожие композиции из каталога с 15 треками. Результаты ниже относятся к [сборке 66774ba](https://github.com/h11s4am1r-hub/devops-musical-recommendations/commit/66774bacd4802ce5fdd8276e9ae11713a29e67e2) от 15 декабря 2026 года.
 
-[Репозиторий](https://github.com/h11s4am1r-hub/devops-musical-recommendations) · [Запуск через Docker Compose](README.md#запуск) · [История GitHub Actions](https://github.com/h11s4am1r-hub/devops-musical-recommendations/actions)
+## Обязательные требования
+
+| № | Требование | Результат и подтверждение |
+|---:|---|---|
+| 1 | Публичный Git-репозиторий | [Репозиторий](https://github.com/h11s4am1r-hub/devops-musical-recommendations), [исходный код](app.py), [история коммитов](https://github.com/h11s4am1r-hub/devops-musical-recommendations/commits/main/). Разработка в отдельных ветках отражена в [PR №1](https://github.com/h11s4am1r-hub/devops-musical-recommendations/pull/1) и [PR №2](https://github.com/h11s4am1r-hub/devops-musical-recommendations/pull/2). |
+| 2 | Отсутствие секретов | Поиск по истории 24 коммитов до `bdcb1af` не выявил приватных ключей и токенов по типовым шаблонам. Локальный `.env` исключён через [.gitignore](.gitignore). Для публикации используется [встроенный GITHUB_TOKEN](.github/workflows/ci.yml#L76). [Скриншот Settings → Secrets](reports/evidence/github-actions-secrets.webp). |
+| 3 | Инструкция по запуску | В [README](README.md#запуск) указаны команды запуска и проверки состояния контейнеров. |
+| 4 | Два HTTP-эндпоинта | `GET /health` и `GET /recommendations/15?limit=3` вернули HTTP 200. [Команды curl и ожидаемые ответы](README.md#запросы-к-api), [ответ Swagger UI](reports/evidence/swagger.webp). |
+| 5 | CI при push и Pull Request в main | [GitHub Actions](https://github.com/h11s4am1r-hub/devops-musical-recommendations/actions) запускает [workflow](.github/workflows/ci.yml) при обоих событиях. Успешные проверки при [push](https://github.com/h11s4am1r-hub/devops-musical-recommendations/actions/runs/49615710790) и в [Pull Request](https://github.com/h11s4am1r-hub/devops-musical-recommendations/actions/runs/48812992180). |
+| 6 | Статический анализ | Ruff завершил проверку без замечаний. [Конфигурация](pyproject.toml), [журнал quality](https://github.com/h11s4am1r-hub/devops-musical-recommendations/actions/runs/49615710790/job/152796942225). |
+| 7 | Запуск одной командой | [Dockerfile](Dockerfile) и [docker-compose.yml](docker-compose.yml) задают сборку API и запуск трёх сервисов. [Команды запуска](README.md#запуск), [проверка в CI](https://github.com/h11s4am1r-hub/devops-musical-recommendations/actions/runs/49615710790/job/152797160260). |
+| 8 | Версионирование и публикация | [Пакет и теги в GHCR](https://github.com/h11s4am1r-hub/devops-musical-recommendations/pkgs/container/devops-musical-recommendations). Образ получает `latest` и `sha-<хеш коммита>`. [Скачивание и проверка опубликованной сборки](https://github.com/h11s4am1r-hub/devops-musical-recommendations/actions/runs/49615710790/job/152798447474). |
+| 9 | Prometheus и Grafana | [prometheus.yml](prometheus.yml), [папка дашбордов](grafana/dashboards/), [цель UP](reports/evidence/prometheus-targets.webp), [скриншот Grafana](reports/evidence/grafana-under-load.webp). [Как открыть дашборд локально](README.md#мониторинг). |
+| 10 | Нагрузочное тестирование | [Сценарий Locust](load/locustfile.py), [таблица результатов](#нагрузка-и-мониторинг), [условия тестирования и анализ](reports/load-test.md), [данные по маршрутам](reports/locust-summary.csv). |
 
 ## Сборка и тесты
 
-В [основном запуске №12](https://github.com/h11s4am1r-hub/devops-musical-recommendations/actions/runs/49615710790) прошли три этапа.
+В [запуске №12](https://github.com/h11s4am1r-hub/devops-musical-recommendations/actions/runs/49615710790) прошли все [семь тестов](tests/test_api.py). Для каждого из 15 ID при максимальном лимите API вернул ровно 14 других треков. Затем CI поднял API, Prometheus и Grafana через Docker Compose. В отдельном прогоне Locust на GitHub Actions с 10 пользователями сервис обработал 1 923 запроса без ошибок.
 
-| Этап | Результат |
-|---|---|
-| [Проверка кода](https://github.com/h11s4am1r-hub/devops-musical-recommendations/actions/runs/49615710790/job/152796942225) | [Ruff](pyproject.toml) прошёл без замечаний. [Тесты](tests/test_api.py) проверили доступность API, состав каталога, сортировку рекомендаций, ошибки и метрики. Для каждого ID при максимальном лимите API вернул ровно 14 других треков. |
-| [Интеграция](https://github.com/h11s4am1r-hub/devops-musical-recommendations/actions/runs/49615710790/job/152797160260) | CI собрал образ по [Dockerfile](Dockerfile), запустил [Compose](docker-compose.yml), проверил ответы API и Grafana. Отдельный прогон Locust в CI с 10 пользователями дал 1 923 запроса без ошибок. |
-| [Публикация](https://github.com/h11s4am1r-hub/devops-musical-recommendations/actions/runs/49615710790/job/152798447474) | CI опубликовал [образ в GHCR](https://github.com/h11s4am1r-hub/devops-musical-recommendations/pkgs/container/devops-musical-recommendations), скачал его по SHA, запустил контейнер и получил от `/health` статус `ok`. |
+[Результаты pytest в формате JUnit](https://github.com/h11s4am1r-hub/devops-musical-recommendations/actions/runs/49615710790/artifacts/16914763762) · [Отчёт Locust и журналы Compose](https://github.com/h11s4am1r-hub/devops-musical-recommendations/actions/runs/49615710790/artifacts/16915882191)
 
-Для повторного запуска этой сборки можно скачать образ по тегу коммита.
+После публикации CI скачал образ по тегу коммита, запустил контейнер и получил от `/health` статус `ok`. Для запуска этой же сборки на порту 8001 используйте
 
 ```sh
 docker pull ghcr.io/h11s4am1r-hub/devops-musical-recommendations:sha-66774bacd4802ce5fdd8276e9ae11713a29e67e2
+docker run --rm -p 127.0.0.1:8001:8000 ghcr.io/h11s4am1r-hub/devops-musical-recommendations:sha-66774bacd4802ce5fdd8276e9ae11713a29e67e2
 ```
+
+В другом терминале выполните `curl http://localhost:8001/health`. Для остановки контейнера нажмите Ctrl+C в первом терминале.
 
 В [запуске №4](https://github.com/h11s4am1r-hub/devops-musical-recommendations/actions/runs/48809365313) в набор тестов специально добавили падающую проверку. После ошибки pytest GitHub Actions пропустил интеграцию и публикацию.
 
@@ -43,9 +55,13 @@ docker pull ghcr.io/h11s4am1r-hub/devops-musical-recommendations:sha-66774bacd48
 
 [Конфигурация дашборда](grafana/dashboards/music.json) · [Результаты по маршрутам и условия теста](reports/load-test.md) · [CSV](reports/locust-summary.csv)
 
-## Репозиторий и окружение
+## Диагностика
 
-Код сервиса и основной CI добавлены в [PR №1](https://github.com/h11s4am1r-hub/devops-musical-recommendations/pull/1), Kubernetes и сбор логов — в [PR №2](https://github.com/h11s4am1r-hub/devops-musical-recommendations/pull/2). Локальный файл `.env` исключён через [.gitignore](.gitignore). Для публикации [workflow](.github/workflows/ci.yml) использует встроенный `GITHUB_TOKEN`. [Настройки GitHub Actions Secrets](reports/evidence/github-actions-secrets.webp)
+Если API не отвечает, проверьте состояние контейнеров командой `docker compose ps` и журнал приложения командой `docker compose logs api`. При ошибке привязки порта освободите занятый порт 8000, 9090 или 3000 и повторите запуск.
+
+Если графики пусты, проверьте статус `music-api` в [Prometheus](http://localhost:9090/targets). При статусе `UP` запустите [нагрузочный тест](README.md#тесты) и дождитесь нескольких опросов. Если цель недоступна, проверьте ответ `curl http://localhost:8000/metrics` и адрес `api:8000` в конфигурации Prometheus.
+
+## Дополнительные проверки
 
 В [расширенном запуске №8](https://github.com/h11s4am1r-hub/devops-musical-recommendations/actions/runs/49615710953) кластер kind запустил две реплики API. При обновлении тот же образ получил новый тег, а `APP_VERSION` изменилась на `1.0.1`. Проверка мониторинга получила записи из Loki, остановила API, дождалась оповещения `MusicApiDown` и проверила `/health` после запуска сервиса.
 
