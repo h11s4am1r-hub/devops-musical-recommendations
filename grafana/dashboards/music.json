@@ -2,7 +2,7 @@
   "uid": "music-api",
   "title": "Music API monitoring",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "5s",
   "time": {
     "from": "now-15m",
@@ -97,6 +97,7 @@
       "id": 5,
       "title": "Recommendations",
       "type": "stat",
+      "options": {"colorMode": "none"},
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -111,6 +112,28 @@
         {
           "refId": "A",
           "expr": "sum(music_recommendations_total)"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Tracks in catalog",
+      "type": "stat",
+      "options": {"colorMode": "none", "graphMode": "none"},
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(music_catalog_tracks)"
         }
       ]
     }

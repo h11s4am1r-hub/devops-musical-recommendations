@@ -3,7 +3,7 @@ import time
 from math import sqrt
 
 from fastapi import FastAPI, HTTPException, Query, Response
-from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest
 from pydantic import BaseModel, Field
 
 app = FastAPI(title="Music Recommendations", version="1.0.0")
@@ -22,7 +22,7 @@ class Features(BaseModel):
         return [self.energy, self.danceability, self.acousticness, self.tempo / 250]
 
 
-# Synthetic catalog: no copyrighted audio or external dependencies.
+# Title, energy, danceability, acousticness, tempo (BPM).
 CATALOG = [
     {"id": i + 1, "title": title, "features": Features(
         energy=e, danceability=d, acousticness=a, tempo=t)}
@@ -35,8 +35,16 @@ CATALOG = [
         ("Blue Horizon", .5, .45, .6, 100),
         ("Solar Flare", .95, .6, .1, 150),
         ("Soft Rain", .15, .2, .98, 65),
+        ("Last Train East", .65, .55, .4, 110),
+        ("Velvet Static", .45, .75, .3, 92),
+        ("Copper Strings", .35, .4, .85, 88),
+        ("After the Storm", .55, .3, .7, 78),
+        ("Glass Arcade", .8, .95, .15, 132),
+        ("Signal Lost", .98, .35, .04, 174),
+        ("Night Ferry", .6, .65, .45, 105),
     ])
 ]
+Gauge("music_catalog_tracks", "Number of tracks in the catalog").set(len(CATALOG))
 
 
 def similarity(a, b):
